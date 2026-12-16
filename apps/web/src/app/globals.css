@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/*
+ * MediPass design tokens.
+ * Deep navy foundation, white/light neutral surfaces, one teal accent.
+ * Flat colors only: no gradients, no glows; surfaces separate by a small
+ * tone step, floating elements may cast a shadow.
+ */
+@theme {
+  --color-navy-950: #081b31;
+  --color-navy-900: #0f2a4a;
+  --color-navy-800: #16375d;
+  --color-navy-700: #1d4a77;
+  --color-navy-100: #dbe6f2;
+  --color-navy-50: #eef3f9;
+
+  --color-teal-accent: #0f766e;
+
+  --color-ink-900: #1c2733;
+  --color-ink-600: #5b6b7a;
+  --color-ink-300: #9aa8b5;
+
+  --color-surface-0: #ffffff;
+  --color-surface-1: #f4f7fa;
+  --color-surface-2: #e9eef4;
+  --color-line: #dce4ec;
+
+  --color-status-pending-fg: #92400e;
+  --color-status-pending-bg: #fef3c7;
+  --color-status-approved-fg: #065f46;
+  --color-status-approved-bg: #d1fae5;
+  --color-status-rejected-fg: #b91c1c;
+  --color-status-rejected-bg: #fee2e2;
+  --color-status-checkedin-fg: #1e40af;
+  --color-status-checkedin-bg: #dbeafe;
+  --color-status-completed-fg: #134e4a;
+  --color-status-completed-bg: #ccfbf1;
+  --color-status-expired-fg: #4b5563;
+  --color-status-expired-bg: #e5e7eb;
+  --color-status-revoked-fg: #881337;
+  --color-status-revoked-bg: #ffe4e6;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-surface-1);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Visible focus for keyboard users everywhere */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-teal-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: #b7e0dc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

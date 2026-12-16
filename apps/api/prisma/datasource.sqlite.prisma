@@ -1,0 +1,11 @@
+// Sandbox/local development header. Supabase PostgreSQL is the production
+// provider; see datasource.postgresql.prisma.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+

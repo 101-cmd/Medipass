@@ -1,0 +1,231 @@
+// Sandbox/local development header. Supabase PostgreSQL is the production
+// provider; see datasource.postgresql.prisma.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+
+// MediPass shared data model.
+// The datasource/generator header is prepended by scripts/build-schema.mjs,
+// which selects the provider (sqlite | postgresql) from DATABASE_PROVIDER.
+
+enum Role {
+  REQUESTER
+  APPROVER
+  CLINIC
+  ADMIN
+}
+
+enum MemberCategory {
+  STUDENT
+  CONTRACT_STAFF
+  EMPLOYEE
+  OTHER
+}
+
+// Decision + lifecycle states for a clinic access request.
+// The seven canonical statuses used across the product are:
+// PENDING, APPROVED, REJECTED, CHECKED_IN, COMPLETED, EXPIRED, REVOKED.
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CHECKED_IN
+  COMPLETED
+  EXPIRED
+  REVOKED
+}
+
+// Lifecycle states for a QR authorization (created only after approval).
+enum AuthorizationStatus {
+  ACTIVE
+  CHECKED_IN
+  COMPLETED
+  EXPIRED
+  REVOKED
+}
+
+enum NotificationType {
+  REQUEST_SUBMITTED
+  REQUEST_APPROVED
+  REQUEST_REJECTED
+  AUTHORIZATION_REVOKED
+  AUTHORIZATION_EXPIRING
+  VISIT_CHECKED_IN
+  VISIT_COMPLETED
+  SYSTEM
+}
+
+enum AuditAction {
+  LOGIN_SUCCESS
+  LOGIN_FAILURE
+  LOGOUT
+  TOKEN_REFRESH
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
+  ACCOUNT_ACTIVATED
+  PASSWORD_CHANGED
+  REQUEST_SUBMITTED
+  REQUEST_APPROVED
+  REQUEST_REJECTED
+  AUTHORIZATION_ISSUED
+  VERIFICATION_SUCCEEDED
+  VERIFICATION_FAILED
+  CHECK_IN
+  CHECK_IN_REJECTED
+  VISIT_COMPLETED
+  AUTHORIZATION_REVOKED
+  AUTHORIZATION_EXPIRED
+  USER_CREATED
+  USER_UPDATED
+  USER_STATUS_CHANGED
+  ROLE_CHANGED
+  SETTINGS_UPDATED
+}
+
+enum ResetPurpose {
+  ACCOUNT_ACTIVATION
+  PASSWORD_RESET
+}
+
+model User {
+  id               String   @id @default(cuid())
+  firstName        String
+  lastName         String
+  email            String   @unique
+  passwordHash     String?
+  role             Role
+  memberReference  String?  @unique
+  category         MemberCategory @default(OTHER)
+  isActive         Boolean  @default(true)
+  mustChangePassword Boolean @default(false)
+  sessionVersion   Int      @default(0)
+  lastLoginAt      DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  requests              ClinicAccessRequest[]     @relation("RequesterRequests")
+  decidedRequests       ClinicAccessRequest[]     @relation("DecidedBy")
+  checkedInAuths        Authorization[]           @relation("CheckedInBy")
+  completedAuths        Authorization[]           @relation("CompletedBy")
+  revokedAuths          Authorization[]           @relation("RevokedBy")
+  notifications         Notification[]
+  auditLogs            AuditLog[]
+  settingsUpdated       SystemSetting[]         @relation("SettingsUpdatedBy")
+  resetTokens          PasswordReset[]
+
+  @@index([isActive, role])
+}
+
+model PasswordReset {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String       @unique
+  purpose    ResetPurpose
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime     @default(now())
+
+  @@index([userId, purpose])
+}
+
+model ClinicAccessRequest {
+  id              String        @id @default(cuid())
+  referenceNumber String        @unique
+  requesterId     String
+  requester       User          @relation("RequesterRequests", fields: [requesterId], references: [id], onDelete: Cascade)
+  category        MemberCategory
+  purpose         String
+  status          RequestStatus @default(PENDING)
+  submittedAt     DateTime      @default(now())
+  decidedAt       DateTime?
+  decidedById     String?
+  decidedBy       User?         @relation("DecidedBy", fields: [decidedById], references: [id])
+  decisionNote    String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  authorization   Authorization?
+
+  @@index([requesterId, status, submittedAt])
+  @@index([status, submittedAt])
+}
+
+model Authorization {
+  id               String              @id @default(cuid())
+  requestId        String              @unique
+  request          ClinicAccessRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  tokenHash        String              @unique
+  shortCodeHash    String              @unique
+  // AES-256-GCM encrypted copies, decryptable only by the API server.
+  // Needed so the owner can re-open the slip; verification itself uses
+  // the hashes above. Optional: if absent, the slip cannot be re-rendered
+  // (e.g. tokens issued by an older deployment).
+  tokenCipher      String?
+  shortCodeCipher  String?
+  issuedAt         DateTime            @default(now())
+  expiresAt        DateTime
+  checkedInAt      DateTime?
+  checkedInById    String?
+  checkedInBy      User?               @relation("CheckedInBy", fields: [checkedInById], references: [id])
+  completedAt      DateTime?
+  completedById    String?
+  completedBy      User?               @relation("CompletedBy", fields: [completedById], references: [id])
+  revokedAt        DateTime?
+  revokedById      String?
+  revokedBy        User?               @relation("RevokedBy", fields: [revokedById], references: [id])
+  revocationReason String?
+  status           AuthorizationStatus @default(ACTIVE)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([tokenHash])
+  @@index([status, expiresAt])
+  @@index([checkedInAt])
+}
+
+model Notification {
+  id        String             @id @default(cuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime           @default(now())
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id         String    @id @default(cuid())
+  actorId    String?
+  actor      User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     AuditAction
+  entityType String
+  entityId   String?
+  // Sanitized JSON string. Never contains passwords, raw QR tokens or secrets.
+  metadata   String    @default("{}")
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@index([actorId])
+}
+
+model SystemSetting {
+  key         String   @id
+  value       String
+  updatedById String?
+  updatedBy   User?    @relation("SettingsUpdatedBy", fields: [updatedById], references: [id])
+  updatedAt   DateTime @updatedAt
+}

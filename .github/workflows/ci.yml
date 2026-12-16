@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint API and typecheck Web
+        run: npm run lint
+
+      - name: Build API (PostgreSQL client) and Web
+        env:
+          DATABASE_PROVIDER: postgresql
+        run: npm run build
+
+      - name: Run API unit & integration tests (SQLite)
+        env:
+          DATABASE_PROVIDER: sqlite
+        run: npm run generate -w apps/api && npm test
+
+      - name: Build API (SQLite) and run full-stack E2E
+        env:
+          DATABASE_PROVIDER: sqlite
+        run: npm run build -w apps/api && npm run test:e2e
