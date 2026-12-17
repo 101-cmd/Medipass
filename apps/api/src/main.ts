@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { getAllowedOrigins } from './common/utils/app-url';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -22,11 +23,9 @@ async function bootstrap() {
   }
   const isProd = process.env.NODE_ENV === 'production';
   if (isProd) {
-    const prodRequired = [
-      'TOKEN_ENCRYPTION_KEY',
-      'PUBLIC_APP_URL',
-      'WEB_ORIGIN',
-    ];
+    const prodRequired = process.env.VERCEL
+      ? ['TOKEN_ENCRYPTION_KEY']
+      : ['TOKEN_ENCRYPTION_KEY', 'PUBLIC_APP_URL', 'WEB_ORIGIN'];
     for (const key of prodRequired) {
       if (!process.env[key]) {
         Logger.error(`Missing required production environment variable: ${key}`);
@@ -52,9 +51,9 @@ async function bootstrap() {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cookieParser());
 
-  const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:3000';
+  const allowedOrigins = getAllowedOrigins();
   app.enableCors({
-    origin: webOrigin.split(',').map((o) => o.trim()),
+    origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
   });

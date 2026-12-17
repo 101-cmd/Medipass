@@ -6,7 +6,14 @@
  * unless `mode: 'insensitive'` is passed.
  */
 export function containsFilter(value: string): { contains: string } {
-  if (process.env.DATABASE_PROVIDER === 'postgresql') {
+  const explicit = process.env.DATABASE_PROVIDER;
+  const dbUrl = process.env.DATABASE_URL ?? '';
+  const isPostgres =
+    explicit === 'postgresql' ||
+    (explicit !== 'sqlite' &&
+      (dbUrl.startsWith('postgres://') || dbUrl.startsWith('postgresql://')));
+
+  if (isPostgres) {
     return { contains: value, mode: 'insensitive' } as { contains: string };
   }
   return { contains: value };

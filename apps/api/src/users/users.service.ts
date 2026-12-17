@@ -9,6 +9,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { MailService } from '../mail/mail.service';
 import { containsFilter } from '../common/utils/prisma-filters';
+import { getPublicAppUrl } from '../common/utils/app-url';
 import type { AuthUser } from '../common/decorators/current-user.decorator';
 
 export function toPublicUser(user: Record<string, unknown>) {
@@ -138,7 +139,7 @@ export class UsersService {
     });
 
     const token = await this.auth.createActivationToken(user);
-    const origin = process.env.PUBLIC_APP_URL ?? 'http://localhost:3000';
+    const origin = getPublicAppUrl();
     const activationUrl = `${origin}/activate-account?token=${token}`;
 
     const mailResult = await this.mail.sendSafe({
@@ -175,7 +176,7 @@ export class UsersService {
     }
 
     const token = await this.auth.createActivationToken(user);
-    const origin = process.env.PUBLIC_APP_URL ?? 'http://localhost:3000';
+    const origin = getPublicAppUrl();
     const activationUrl = `${origin}/activate-account?token=${token}`;
 
     const mailResult = await this.mail.sendSafe({

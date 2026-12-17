@@ -14,7 +14,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'prisma');
-const provider = process.env.DATABASE_PROVIDER === 'postgresql' ? 'postgresql' : 'sqlite';
+const dbUrl = process.env.DATABASE_URL ?? '';
+const isPostgres =
+  process.env.DATABASE_PROVIDER === 'postgresql' ||
+  dbUrl.startsWith('postgres://') ||
+  dbUrl.startsWith('postgresql://') ||
+  (Boolean(process.env.VERCEL) && process.env.DATABASE_PROVIDER !== 'sqlite');
+const provider = isPostgres ? 'postgresql' : 'sqlite';
 
 const header = readFileSync(join(root, `datasource.${provider}.prisma`), 'utf8');
 const models = readFileSync(join(root, 'models.prisma'), 'utf8');

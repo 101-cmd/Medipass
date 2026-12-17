@@ -31,8 +31,15 @@ const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
 ]);
 
 async function proxyRequest(request: NextRequest) {
-  const targetBase = (process.env.API_PROXY_TARGET ?? 'http://localhost:4000').replace(/\/$/, '');
-  const targetUrl = `${targetBase}${request.nextUrl.pathname}${request.nextUrl.search}`;
+  const targetBase = (
+    process.env.API_URL ??
+    process.env.API_PROXY_TARGET ??
+    'http://localhost:4000'
+  ).replace(/\/$/, '');
+  const targetUrl = new URL(
+    `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    targetBase,
+  ).toString();
 
   const headers = new Headers();
   request.headers.forEach((value, key) => {

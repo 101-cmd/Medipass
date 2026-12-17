@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { generateActivationToken, hashToken } from '../common/utils/tokens';
+import { getPublicAppUrl } from '../common/utils/app-url';
 import { AuditService } from '../audit/audit.service';
 import { MailService } from '../mail/mail.service';
 
@@ -260,7 +261,7 @@ export class AuthService {
       entityId: user.id,
       ipAddress: request.ip,
     });
-    const origin = process.env.PUBLIC_APP_URL ?? 'http://localhost:3000';
+    const origin = getPublicAppUrl();
     await this.mail.sendSafe({
       to: user.email,
       subject: 'Reset your MediPass password',

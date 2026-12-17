@@ -10,6 +10,7 @@ import {
   hashToken,
 } from '../common/utils/tokens';
 import { decryptSecret, encryptSecret } from '../common/utils/cipher';
+import { getPublicAppUrl } from '../common/utils/app-url';
 import type { AuthUser } from '../common/decorators/current-user.decorator';
 
 /**
@@ -98,7 +99,7 @@ export class AuthorizationsService {
     if (isOwner && status === 'ACTIVE' && authorization.tokenCipher) {
       const token = decryptSecret(authorization.tokenCipher);
       if (token) {
-        const origin = process.env.PUBLIC_APP_URL ?? 'http://localhost:3000';
+        const origin = getPublicAppUrl();
         qrPayload = `${origin}/v/${token}`;
       }
       shortCode = authorization.shortCodeCipher ? decryptSecret(authorization.shortCodeCipher) : null;
@@ -139,7 +140,7 @@ export class AuthorizationsService {
     });
     const user = await this.prisma.user.findUnique({ where: { id: request.requesterId } });
     if (user) {
-      const origin = process.env.PUBLIC_APP_URL ?? 'http://localhost:3000';
+      const origin = getPublicAppUrl();
       await this.mail.sendSafe({
         to: user.email,
         subject: `MediPass authorization approved (${request.referenceNumber})`,
