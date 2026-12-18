@@ -8,6 +8,7 @@ process.env.DATABASE_URL = `file:${join(__dirname, 'test.db')}`;
 process.env.JWT_ACCESS_SECRET = 'test-access-secret-not-for-production-use';
 process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-not-for-production-use';
 process.env.TOKEN_ENCRYPTION_KEY = 'test-token-encryption-key';
+process.env.ADMIN_REGISTRATION_PASSCODE = 'Mp8Kx4Rz9Tq2';
 process.env.MAIL_TRANSPORT = 'mock';
 process.env.PUBLIC_APP_URL = 'http://localhost:3000';
 process.env.WEB_ORIGIN = 'http://localhost:3000';

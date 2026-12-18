@@ -28,6 +28,7 @@ Generate distinct 32-byte secrets with `openssl rand -hex 32`:
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` (Nodemailer SMTP settings)
 
 Optional:
+- `ADMIN_REGISTRATION_PASSCODE` — 12-character passcode enabling Administrator self-registration on `/sign-up` (if unset, admin self-registration is disabled)
 - `ENABLE_SWAGGER=false` (Swagger at `/api/docs` is disabled by default when `NODE_ENV=production`)
 - `ACCESS_TOKEN_TTL=900`, `REFRESH_TOKEN_TTL=604800`
 - `RATE_LIMIT_DEFAULT=200`, `RATE_LIMIT_AUTH=10`, `RATE_LIMIT_VERIFY=30`

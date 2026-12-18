@@ -563,4 +563,141 @@ describe('auth integration', () => {
       .post(`/api/v1/admin/users/${created.body.user.id}/resend-activation`)
       .expect(400);
   });
+
+  it('self-registration creates PENDING_APPROVAL account until admin adds email to allowlist', async () => {
+    const server = testApp.app.getHttpServer();
+    const { as, prisma } = testApp;
+
+    // Attempting to inject role on self-registration is rejected
+    await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        firstName: 'Bad',
+        lastName: 'Actor',
+        email: 'badactor@test.local',
+        role: 'ADMIN',
+        password: 'Strong!Pass123',
+      })
+      .expect(400);
+
+    // 1. User self-registers without being on allowlist -> PENDING_APPROVAL
+    const reg = await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        firstName: 'Self',
+        lastName: 'User',
+        email: 'selfpending@test.local',
+        category: 'STUDENT',
+        password: 'Strong!Pass123',
+      })
+      .expect(201);
+    expect(reg.body.status).toBe('PENDING_APPROVAL');
+    expect(reg.headers['set-cookie']).toBeUndefined();
+
+    // Cannot sign in while awaiting approval
+    const blockedLogin = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: 'selfpending@test.local', password: 'Strong!Pass123' })
+      .expect(401);
+    expect(blockedLogin.body.message).toContain('awaiting administrator approval');
+
+    // Admin sees the account under status=pending and received a notification
+    const pendingList = await as('ADMIN').get('/api/v1/admin/users?status=pending').expect(200);
+    expect(pendingList.body.items.some((u: { email: string }) => u.email === 'selfpending@test.local')).toBe(true);
+    const adminNotifs = await as('ADMIN').get('/api/v1/notifications').expect(200);
+    expect(adminNotifs.body.items.some((n: { title: string }) => n.title.includes('awaiting approval'))).toBe(true);
+
+    // 2. Admin adds email to allowlist -> pending user is automatically approved with granted role
+    const allowRes = await as('ADMIN')
+      .post('/api/v1/admin/allowlist')
+      .send({
+        emails: ['selfpending@test.local', 'prelisted@test.local'],
+        role: 'REQUESTER',
+        category: 'STUDENT',
+      })
+      .expect(201);
+    expect(allowRes.body.approvedPending).toContain('selfpending@test.local');
+    expect(allowRes.body.added).toContain('prelisted@test.local');
+
+    // Now the previously pending user can sign in and submit a request
+    const login = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ email: 'selfpending@test.local', password: 'Strong!Pass123' })
+      .expect(200);
+    expect(login.body.user.role).toBe('REQUESTER');
+    const jar = ((login.headers['set-cookie'] as unknown) as string[])
+      .map((c) => c.split(';')[0])
+      .join('; ');
+    await request(server)
+      .post('/api/v1/requests')
+      .set('Cookie', jar)
+      .set('x-csrf-token', login.body.csrfToken)
+      .send({ purpose: 'Request after admin allowlist approval' })
+      .expect(201);
+
+    // 3. Pre-listed user registers -> immediately ACTIVE and signed in
+    const preReg = await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        firstName: 'Pre',
+        lastName: 'Listed',
+        email: 'prelisted@test.local',
+        password: 'Strong!Pass123',
+      })
+      .expect(201);
+    expect(preReg.body.status).toBe('ACTIVE');
+    expect(preReg.body.user.role).toBe('REQUESTER');
+    expect(preReg.headers['set-cookie']).toBeDefined();
+
+    // 4. Admin can also reject a pending registration directly
+    await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        firstName: 'Reject',
+        lastName: 'Me',
+        email: 'rejectme@test.local',
+        password: 'Strong!Pass123',
+      })
+      .expect(201);
+    const toReject = await prisma.user.findUnique({ where: { email: 'rejectme@test.local' } });
+    await as('ADMIN').delete(`/api/v1/admin/users/${toReject!.id}/reject`).expect(200);
+    expect(await prisma.user.findUnique({ where: { email: 'rejectme@test.local' } })).toBeNull();
+  });
+
+  it('admin self-registration requires the exact 12-character passcode', async () => {
+    const server = testApp.app.getHttpServer();
+    const { prisma } = testApp;
+
+    await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        firstName: 'Wrong',
+        lastName: 'Admin',
+        email: 'wrongadmin@test.local',
+        password: 'Strong!Pass123',
+        adminPasscode: 'WrongCode123',
+      })
+      .expect(403);
+    expect(await prisma.user.findUnique({ where: { email: 'wrongadmin@test.local' } })).toBeNull();
+
+    const ok = await request(server)
+      .post('/api/v1/auth/register')
+      .send({
+        firstName: 'First',
+        lastName: 'Admin',
+        email: 'selfadmin@test.local',
+        category: 'EMPLOYEE',
+        password: 'Strong!Pass123',
+        adminPasscode: 'Mp8Kx4Rz9Tq2',
+      })
+      .expect(201);
+    expect(ok.body.status).toBe('ACTIVE');
+    expect(ok.body.user.role).toBe('ADMIN');
+    expect(ok.headers['set-cookie']).toBeDefined();
+
+    const jar = ((ok.headers['set-cookie'] as unknown) as string[])
+      .map((c) => c.split(';')[0])
+      .join('; ');
+    await request(server).get('/api/v1/admin/users').set('Cookie', jar).expect(200);
+  });
 });

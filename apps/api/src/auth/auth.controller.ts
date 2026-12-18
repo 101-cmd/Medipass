@@ -13,6 +13,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Public } from './public.decorator';
@@ -22,6 +23,14 @@ import { CurrentUser, type AuthUser } from '../common/decorators/current-user.de
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
+
+  @Public()
+  @Throttle({ auth: { ttl: 60_000, limit: Number(process.env.RATE_LIMIT_AUTH ?? 10) } })
+  @Post('register')
+  @ApiOperation({ summary: 'Self-register a new account (active immediately if pre-authorized, otherwise awaiting admin approval)' })
+  register(@Body() dto: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.auth.register(dto, req, res);
+  }
 
   @Public()
   @Throttle({ auth: { ttl: 60_000, limit: Number(process.env.RATE_LIMIT_AUTH ?? 10) } })

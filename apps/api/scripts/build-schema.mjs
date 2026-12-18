@@ -9,17 +9,24 @@
  * into prisma/db/<provider>/schema.prisma. Each provider keeps its own
  * migrations folder so the two never mix.
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'prisma');
-const dbUrl = process.env.DATABASE_URL ?? '';
+const apiRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const envFile = join(apiRoot, '.env');
+const fileEnv = existsSync(envFile) ? dotenv.parse(readFileSync(envFile, 'utf8')) : {};
+
+const root = join(apiRoot, 'prisma');
+const explicitProvider = process.env.DATABASE_PROVIDER ?? fileEnv.DATABASE_PROVIDER;
+const dbUrl = process.env.DATABASE_URL ?? fileEnv.DATABASE_URL ?? '';
 const isPostgres =
-  process.env.DATABASE_PROVIDER === 'postgresql' ||
-  dbUrl.startsWith('postgres://') ||
-  dbUrl.startsWith('postgresql://') ||
-  (Boolean(process.env.VERCEL) && process.env.DATABASE_PROVIDER !== 'sqlite');
+  explicitProvider === 'postgresql' ||
+  (explicitProvider !== 'sqlite' &&
+    (dbUrl.startsWith('postgres://') ||
+      dbUrl.startsWith('postgresql://') ||
+      Boolean(process.env.VERCEL)));
 const provider = isPostgres ? 'postgresql' : 'sqlite';
 
 const header = readFileSync(join(root, `datasource.${provider}.prisma`), 'utf8');

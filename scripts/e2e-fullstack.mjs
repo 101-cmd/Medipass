@@ -120,6 +120,7 @@ async function main() {
     JWT_ACCESS_SECRET: 'e2e-access-secret-value-at-least-32-chars',
     JWT_REFRESH_SECRET: 'e2e-refresh-secret-value-at-least-32-chars',
     TOKEN_ENCRYPTION_KEY: 'e2e-token-encryption-key-value-32-chars',
+    ADMIN_REGISTRATION_PASSCODE: 'Mp8Kx4Rz9Tq2',
     MAIL_TRANSPORT: 'mock',
     MAIL_FROM: 'medipass@e2e.local',
     RATE_LIMIT_AUTH: '1000',
@@ -201,6 +202,10 @@ async function main() {
     const signInPage = await fetch(`${webUrl}/sign-in`);
     assert.equal(signInPage.status, 200);
     assert.ok((await signInPage.text()).includes('MediPass'));
+
+    const signUpPage = await fetch(`${webUrl}/sign-up`);
+    assert.equal(signUpPage.status, 200);
+    assert.ok((await signUpPage.text()).includes('Create account'));
 
     const proxyHealth = await fetch(`${webUrl}/api/v1/health`);
     assert.equal(proxyHealth.status, 200);
@@ -345,7 +350,71 @@ async function main() {
     });
     assert.equal(completeRes.status, 200);
 
-    // 8. Logout revokes session server-side
+    // 8. Admin self-registration via hardcoded passcode (invalid rejected, valid succeeds)
+    const badAdminReg = await apiReq(webUrl, null, '/auth/register', {
+      method: 'POST',
+      body: {
+        firstName: 'Bad',
+        lastName: 'Admin',
+        email: 'badadmin@e2e.local',
+        password: 'Member!Pass123',
+        adminPasscode: 'BadCode12345',
+      },
+    });
+    assert.equal(badAdminReg.status, 403);
+
+    const selfAdminJar = new CookieJar();
+    const goodAdminReg = await apiReq(webUrl, selfAdminJar, '/auth/register', {
+      method: 'POST',
+      body: {
+        firstName: 'Self',
+        lastName: 'Admin',
+        email: 'selfadmin@e2e.local',
+        category: 'EMPLOYEE',
+        password: 'Member!Pass123',
+        adminPasscode: 'Mp8Kx4Rz9Tq2',
+      },
+    });
+    assert.equal(goodAdminReg.status, 201);
+    const selfAdminBody = await goodAdminReg.json();
+    assert.equal(selfAdminBody.status, 'ACTIVE');
+    assert.equal(selfAdminBody.user.role, 'ADMIN');
+
+    // 9. Self-registration -> Awaiting approval -> Admin allowlist approval -> Login
+    const selfRegRes = await apiReq(webUrl, null, '/auth/register', {
+      method: 'POST',
+      body: {
+        firstName: 'Self',
+        lastName: 'Member',
+        email: 'self@e2e.local',
+        category: 'STUDENT',
+        password: 'Member!Pass123',
+      },
+    });
+    assert.equal(selfRegRes.status, 201);
+    assert.equal((await selfRegRes.json()).status, 'PENDING_APPROVAL');
+
+    const blockedRes = await apiReq(webUrl, null, '/auth/login', {
+      method: 'POST',
+      body: { email: 'self@e2e.local', password: 'Member!Pass123' },
+    });
+    assert.equal(blockedRes.status, 401);
+
+    const allowRes = await apiReq(webUrl, adminJar, '/admin/allowlist', {
+      method: 'POST',
+      body: { emails: ['self@e2e.local'], role: 'REQUESTER', category: 'STUDENT' },
+    });
+    assert.equal(allowRes.status, 201);
+    assert.deepEqual((await allowRes.json()).approvedPending, ['self@e2e.local']);
+
+    const selfJar = new CookieJar();
+    const selfLoginRes = await apiReq(webUrl, selfJar, '/auth/login', {
+      method: 'POST',
+      body: { email: 'self@e2e.local', password: 'Member!Pass123' },
+    });
+    assert.equal(selfLoginRes.status, 200);
+
+    // 9. Logout revokes session server-side
     const oldAccessHeader = adminJar.header();
     const logoutRes = await apiReq(webUrl, adminJar, '/auth/logout', { method: 'POST' });
     assert.equal(logoutRes.status, 200);

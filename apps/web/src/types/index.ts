@@ -1,5 +1,6 @@
 export type Role = 'REQUESTER' | 'APPROVER' | 'CLINIC' | 'ADMIN';
 export type MemberCategory = 'STUDENT' | 'CONTRACT_STAFF' | 'EMPLOYEE' | 'OTHER';
+export type AccountStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'DEACTIVATED';
 export type RequestStatus =
   | 'PENDING'
   | 'APPROVED'
@@ -127,10 +128,23 @@ export interface UserRecord {
   category: MemberCategory;
   memberReference: string | null;
   isActive: boolean;
+  accountStatus?: AccountStatus;
   mustChangePassword: boolean;
   hasPassword?: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+}
+
+export interface AllowedEmailItem {
+  id: string;
+  email: string;
+  role: Role;
+  category: MemberCategory;
+  memberReference: string | null;
+  claimedAt: string | null;
+  createdAt: string;
+  addedBy: string | null;
+  claimedByUser: { id: string; name: string } | null;
 }
 
 export interface AuditLogItem {

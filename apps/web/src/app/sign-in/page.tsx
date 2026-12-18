@@ -69,7 +69,7 @@ function SignInForm() {
         <div className="rounded-lg border border-line bg-surface-0 p-6">
           <h1 className="text-base font-semibold text-navy-900">Sign in</h1>
           <p className="mt-1 text-sm text-ink-600">
-            Use the account issued to you by your administrator.
+            Sign in to your MediPass account.
           </p>
           <form className="mt-5 flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
             {error && (
@@ -100,11 +100,17 @@ function SignInForm() {
               Sign in
             </Button>
           </form>
-          <p className="mt-4 text-center text-sm">
+          <div className="mt-4 flex flex-col gap-2 text-center text-sm">
             <Link href="/forgot-password" className="font-medium text-teal-accent hover:underline">
               Forgot your password?
             </Link>
-          </p>
+            <p className="text-ink-600">
+              Need an account?{' '}
+              <Link href="/sign-up" className="font-medium text-teal-accent hover:underline">
+                Create one
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </main>

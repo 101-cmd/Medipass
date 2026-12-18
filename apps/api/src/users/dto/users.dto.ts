@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsEmail,
   IsIn,
   IsOptional,
@@ -109,6 +112,31 @@ export class AdminUpdateUserDto {
   statusAction?: 'ACTIVATE' | 'DEACTIVATE';
 
   @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(3, 30)
+  memberReference?: string;
+}
+
+export class AddAllowedEmailsDto {
+  @ApiProperty({ type: [String], description: 'One or more email addresses to authorize' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @IsEmail({}, { each: true })
+  emails!: string[];
+
+  @ApiPropertyOptional({ enum: ROLES, default: 'REQUESTER' })
+  @IsOptional()
+  @IsIn(ROLES as unknown as string[])
+  role?: string;
+
+  @ApiPropertyOptional({ enum: MEMBER_CATEGORIES, default: 'OTHER' })
+  @IsOptional()
+  @IsIn(MEMBER_CATEGORIES as unknown as string[])
+  category?: string;
+
+  @ApiPropertyOptional({ description: 'Member reference (applied when adding a single email)' })
   @IsOptional()
   @IsString()
   @Length(3, 30)

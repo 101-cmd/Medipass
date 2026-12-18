@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, ApiError } from '@/lib/api';
 import { Button } from '@/components/button';
@@ -16,10 +16,12 @@ import type { UserRecord } from '@/types';
 
 function UserDetailInner() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [user, setUser] = useState<UserRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
   const [role, setRole] = useState('');
   const [category, setCategory] = useState('');
   const [memberReference, setMemberReference] = useState('');
@@ -76,9 +78,27 @@ function UserDetailInner() {
         body: { statusAction: next },
       });
       setUser(updated);
-      toast('success', `Account ${updated.isActive ? 'activated' : 'deactivated'}.`);
+      toast(
+        'success',
+        user?.accountStatus === 'PENDING_APPROVAL'
+          ? 'Account approved and activated.'
+          : `Account ${updated.isActive ? 'activated' : 'deactivated'}.`,
+      );
     } catch (e) {
       toast('error', e instanceof ApiError ? e.message : 'Unable to change the account state');
+    }
+  };
+
+  const rejectPending = async () => {
+    setRejecting(true);
+    try {
+      await api(`/admin/users/${id}/reject`, { method: 'DELETE' });
+      toast('success', 'Pending registration rejected.');
+      router.push('/admin/users');
+    } catch (e) {
+      toast('error', e instanceof ApiError ? e.message : 'Unable to reject registration');
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -114,14 +134,25 @@ function UserDetailInner() {
         description={user.email}
         actions={
           <div className="flex flex-wrap gap-2">
-            {user.hasPassword === false && user.isActive && (
-              <Button variant="secondary" loading={resending} onClick={resendActivation}>
-                Resend activation link
-              </Button>
+            {user.accountStatus === 'PENDING_APPROVAL' ? (
+              <>
+                <Button onClick={toggleStatus}>Approve account</Button>
+                <Button variant="danger" loading={rejecting} onClick={rejectPending}>
+                  Reject registration
+                </Button>
+              </>
+            ) : (
+              <>
+                {user.hasPassword === false && user.isActive && (
+                  <Button variant="secondary" loading={resending} onClick={resendActivation}>
+                    Resend activation link
+                  </Button>
+                )}
+                <Button variant={user.isActive ? 'danger' : 'secondary'} onClick={toggleStatus}>
+                  {user.isActive ? 'Deactivate account' : 'Activate account'}
+                </Button>
+              </>
             )}
-            <Button variant={user.isActive ? 'danger' : 'secondary'} onClick={toggleStatus}>
-              {user.isActive ? 'Deactivate account' : 'Activate account'}
-            </Button>
           </div>
         }
       />
@@ -137,7 +168,11 @@ function UserDetailInner() {
             <div>
               <dt className="text-xs font-medium uppercase tracking-wide text-ink-600">Status</dt>
               <dd className="mt-1 text-sm text-ink-900">
-                {user.isActive ? 'Active' : 'Deactivated'}
+                {user.accountStatus === 'PENDING_APPROVAL'
+                  ? 'Awaiting approval'
+                  : user.isActive
+                    ? 'Active'
+                    : 'Deactivated'}
               </dd>
             </div>
             <div>

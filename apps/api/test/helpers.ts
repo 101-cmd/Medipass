@@ -57,6 +57,7 @@ export async function createTestApp(): Promise<TestApp> {
   await prisma.authorization.deleteMany();
   await prisma.passwordReset.deleteMany();
   await prisma.clinicAccessRequest.deleteMany();
+  await prisma.allowedEmail.deleteMany();
   await prisma.user.deleteMany();
   await prisma.systemSetting.deleteMany();
 
@@ -142,6 +143,7 @@ export async function createTestApp(): Promise<TestApp> {
     await prisma.authorization.deleteMany();
     await prisma.passwordReset.deleteMany();
     await prisma.clinicAccessRequest.deleteMany();
+    await prisma.allowedEmail.deleteMany();
     await prisma.systemSetting.deleteMany();
   };
 

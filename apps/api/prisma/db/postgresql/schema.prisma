@@ -95,6 +95,12 @@ enum ResetPurpose {
   PASSWORD_RESET
 }
 
+enum AccountStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  DEACTIVATED
+}
+
 model User {
   id               String   @id @default(cuid())
   firstName        String
@@ -104,9 +110,10 @@ model User {
   role             Role
   memberReference  String?  @unique
   category         MemberCategory @default(OTHER)
-  isActive         Boolean  @default(true)
-  mustChangePassword Boolean @default(false)
-  sessionVersion   Int      @default(0)
+  isActive           Boolean       @default(true)
+  accountStatus      AccountStatus @default(ACTIVE)
+  mustChangePassword Boolean       @default(false)
+  sessionVersion     Int           @default(0)
   lastLoginAt      DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -119,9 +126,29 @@ model User {
   notifications         Notification[]
   auditLogs            AuditLog[]
   settingsUpdated       SystemSetting[]         @relation("SettingsUpdatedBy")
-  resetTokens          PasswordReset[]
+  resetTokens           PasswordReset[]
+  addedAllowedEmails    AllowedEmail[]            @relation("AllowedEmailAddedBy")
+  claimedAllowedEmail   AllowedEmail?             @relation("AllowedEmailClaimedBy")
 
   @@index([isActive, role])
+  @@index([accountStatus])
+}
+
+model AllowedEmail {
+  id              String         @id @default(cuid())
+  email           String         @unique
+  role            Role           @default(REQUESTER)
+  category        MemberCategory @default(OTHER)
+  memberReference String?
+  addedById       String?
+  addedBy         User?          @relation("AllowedEmailAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  claimedAt       DateTime?
+  claimedByUserId String?        @unique
+  claimedByUser   User?          @relation("AllowedEmailClaimedBy", fields: [claimedByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([claimedAt])
 }
 
 model PasswordReset {

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -15,6 +16,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { CurrentUser, type AuthUser } from '../common/decorators/current-user.decorator';
 import { UsersService } from './users.service';
 import {
+  AddAllowedEmailsDto,
   AdminCreateUserDto,
   AdminUpdateUserDto,
   ChangePasswordDto,
@@ -100,5 +102,40 @@ export class UsersController {
   @ApiOperation({ summary: 'Re-issue an activation link for an unactivated user (admin)' })
   resendActivation(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
     return this.users.resendActivation(id, actor);
+  }
+
+  @Delete('admin/users/:id/reject')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Reject and delete a pending-approval user registration (admin)' })
+  rejectPendingUser(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.users.rejectPendingUser(id, actor);
+  }
+
+  // ------------------------------------------------------- allowlist (admin)
+
+  @Get('admin/allowlist')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'List authorized emails for self-registration (admin)' })
+  listAllowlist(
+    @Query('page', new ParseIntPipe({ optional: true })) page = 1,
+    @Query('limit', new ParseIntPipe({ optional: true })) limit = 20,
+    @Query('search') search?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.users.listAllowlist(page, limit, search, status);
+  }
+
+  @Post('admin/allowlist')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Add email(s) to the authorized list; approves matching pending registrations' })
+  addAllowedEmails(@CurrentUser() actor: AuthUser, @Body() dto: AddAllowedEmailsDto) {
+    return this.users.addAllowedEmails(dto, actor);
+  }
+
+  @Delete('admin/allowlist/:id')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Remove an unclaimed email from the authorized list (admin)' })
+  removeAllowedEmail(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.users.removeAllowedEmail(id, actor);
   }
 }

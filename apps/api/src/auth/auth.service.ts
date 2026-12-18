@@ -1,20 +1,24 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import * as crypto from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import type { Request, Response } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { generateActivationToken, hashToken } from '../common/utils/tokens';
 import { getPublicAppUrl } from '../common/utils/app-url';
 import { AuditService } from '../audit/audit.service';
 import { MailService } from '../mail/mail.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export const ACCESS_COOKIE = 'medipass_at';
 export const REFRESH_COOKIE = 'medipass_rt';
@@ -39,6 +43,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
     private readonly mail: MailService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------- sessions
@@ -79,35 +84,20 @@ export class AuthService {
     );
   }
 
-  async login(dto: LoginDto, request: Request, response: Response) {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
-    // Constant-ish behaviour: always verify a hash to avoid user enumeration.
-    const hash = user?.passwordHash ?? '$argon2id$v=19$m=65536,t=3,p=4$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-    const valid = await argon2.verify(hash, dto.password).catch(() => false);
-
-    if (!user || !valid) {
-      await this.audit.write({
-        actorId: null,
-        action: 'LOGIN_FAILURE',
-        entityType: 'Auth',
-        entityId: dto.email.toLowerCase(),
-        ipAddress: request.ip,
-        metadata: { reason: 'invalid credentials' },
-      });
-      throw new UnauthorizedException('Invalid email or password');
-    }
-    if (!user.isActive) {
-      await this.audit.write({
-        actorId: user.id,
-        action: 'LOGIN_FAILURE',
-        entityType: 'Auth',
-        entityId: user.id,
-        ipAddress: request.ip,
-        metadata: { reason: 'account deactivated' },
-      });
-      throw new UnauthorizedException('Account is deactivated. Contact your administrator.');
-    }
-
+  private async issueSession(
+    user: {
+      id: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+      role: string;
+      category: string;
+      memberReference: string | null;
+      mustChangePassword: boolean;
+      sessionVersion: number;
+    },
+    response: Response,
+  ) {
     const accessToken = await this.signAccessToken(user);
     const refreshToken = await this.signRefreshToken(user.id, user.sessionVersion);
     const csrfToken = (await import('node:crypto')).randomBytes(24).toString('base64url');
@@ -127,18 +117,6 @@ export class AuthService {
       maxAge: REFRESH_TTL * 1000,
     });
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date() },
-    });
-    await this.audit.write({
-      actorId: user.id,
-      action: 'LOGIN_SUCCESS',
-      entityType: 'Auth',
-      entityId: user.id,
-      ipAddress: request.ip,
-    });
-
     return {
       user: {
         id: user.id,
@@ -152,6 +130,238 @@ export class AuthService {
       },
       csrfToken,
     };
+  }
+
+  async register(dto: RegisterDto, request: Request, response: Response) {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      throw new ConflictException('An account with this email already exists');
+    }
+
+    const allowed = await this.prisma.allowedEmail.findUnique({ where: { email } });
+    const preApproved = Boolean(allowed && !allowed.claimedAt);
+    const memberRef =
+      preApproved && allowed?.memberReference
+        ? allowed.memberReference
+        : dto.memberReference?.trim() || undefined;
+
+    if (memberRef) {
+      const refTaken = await this.prisma.user.findUnique({ where: { memberReference: memberRef } });
+      if (refTaken) throw new ConflictException('This member reference is already in use');
+    }
+
+    const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
+
+    if (dto.adminPasscode !== undefined && dto.adminPasscode !== '') {
+      const configuredPasscode = process.env.ADMIN_REGISTRATION_PASSCODE?.trim();
+      if (!configuredPasscode) {
+        throw new ForbiddenException('Administrator self-registration is disabled');
+      }
+      const provided = crypto.createHash('sha256').update(dto.adminPasscode.trim()).digest();
+      const expected = crypto.createHash('sha256').update(configuredPasscode).digest();
+      if (!crypto.timingSafeEqual(provided, expected)) {
+        throw new ForbiddenException('Invalid administrator passcode');
+      }
+
+      const adminRef = dto.memberReference?.trim() || undefined;
+      if (adminRef) {
+        const refTaken = await this.prisma.user.findUnique({ where: { memberReference: adminRef } });
+        if (refTaken) throw new ConflictException('This member reference is already in use');
+      }
+
+      const adminUser = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            firstName: dto.firstName.trim(),
+            lastName: dto.lastName.trim(),
+            email,
+            passwordHash,
+            role: 'ADMIN',
+            category: (dto.category ?? 'EMPLOYEE') as never,
+            memberReference: adminRef,
+            isActive: true,
+            accountStatus: 'ACTIVE',
+            lastLoginAt: new Date(),
+          },
+        });
+        if (allowed && !allowed.claimedAt) {
+          await tx.allowedEmail.updateMany({
+            where: { id: allowed.id, claimedAt: null },
+            data: { claimedAt: new Date(), claimedByUserId: created.id },
+          });
+        }
+        return created;
+      });
+
+      await this.audit.write({
+        actorId: adminUser.id,
+        action: 'USER_CREATED',
+        entityType: 'User',
+        entityId: adminUser.id,
+        ipAddress: request.ip,
+        metadata: { source: 'self-registration-admin', role: 'ADMIN', category: adminUser.category },
+      });
+
+      const origin = getPublicAppUrl();
+      await this.mail.sendSafe({
+        to: adminUser.email,
+        subject: 'Welcome to MediPass',
+        text: `Hello ${adminUser.firstName},\n\nYour MediPass administrator account is active. You can sign in at:\n${origin}/sign-in`,
+      });
+
+      const session = await this.issueSession(adminUser, response);
+      return { status: 'ACTIVE' as const, ...session };
+    }
+
+    if (preApproved && allowed) {
+      const user = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            firstName: dto.firstName.trim(),
+            lastName: dto.lastName.trim(),
+            email,
+            passwordHash,
+            role: allowed.role,
+            category: (dto.category ?? allowed.category) as never,
+            memberReference: memberRef,
+            isActive: true,
+            accountStatus: 'ACTIVE',
+            lastLoginAt: new Date(),
+          },
+        });
+        const claimed = await tx.allowedEmail.updateMany({
+          where: { id: allowed.id, claimedAt: null },
+          data: { claimedAt: new Date(), claimedByUserId: created.id },
+        });
+        if (claimed.count !== 1) {
+          throw new ConflictException('This email authorization was already claimed');
+        }
+        return created;
+      });
+
+      await this.audit.write({
+        actorId: user.id,
+        action: 'USER_CREATED',
+        entityType: 'User',
+        entityId: user.id,
+        ipAddress: request.ip,
+        metadata: { source: 'self-registration-allowlist', role: user.role, category: user.category },
+      });
+
+      const origin = getPublicAppUrl();
+      await this.mail.sendSafe({
+        to: user.email,
+        subject: 'Welcome to MediPass',
+        text: `Hello ${user.firstName},\n\nYour MediPass account is active. You can sign in at:\n${origin}/sign-in`,
+      });
+
+      const session = await this.issueSession(user, response);
+      return { status: 'ACTIVE' as const, ...session };
+    }
+
+    const user = await this.prisma.user.create({
+      data: {
+        firstName: dto.firstName.trim(),
+        lastName: dto.lastName.trim(),
+        email,
+        passwordHash,
+        role: 'REQUESTER',
+        category: (dto.category ?? 'OTHER') as never,
+        memberReference: memberRef,
+        isActive: false,
+        accountStatus: 'PENDING_APPROVAL',
+      },
+    });
+
+    await this.audit.write({
+      actorId: user.id,
+      action: 'USER_CREATED',
+      entityType: 'User',
+      entityId: user.id,
+      ipAddress: request.ip,
+      metadata: { source: 'self-registration-pending', role: 'REQUESTER', category: user.category },
+    });
+
+    const admins = await this.prisma.user.findMany({
+      where: { role: 'ADMIN', isActive: true },
+      select: { id: true },
+    });
+    await Promise.all(
+      admins.map((a) =>
+        this.notifications.create({
+          userId: a.id,
+          type: 'SYSTEM',
+          title: 'New account awaiting approval',
+          message: `${user.firstName} ${user.lastName} (${user.email}) signed up and is awaiting administrator approval.`,
+          link: '/admin/users?status=pending',
+        }),
+      ),
+    );
+
+    return {
+      status: 'PENDING_APPROVAL' as const,
+      email: user.email,
+      message:
+        'Your account was created and is awaiting administrator approval. You will be able to sign in once an administrator approves your email.',
+    };
+  }
+
+  async login(dto: LoginDto, request: Request, response: Response) {
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
+    // Constant-ish behaviour: always verify a hash to avoid user enumeration.
+    const hash = user?.passwordHash ?? '$argon2id$v=19$m=65536,t=3,p=4$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+    const valid = await argon2.verify(hash, dto.password).catch(() => false);
+
+    if (!user || !valid) {
+      await this.audit.write({
+        actorId: null,
+        action: 'LOGIN_FAILURE',
+        entityType: 'Auth',
+        entityId: dto.email.toLowerCase(),
+        ipAddress: request.ip,
+        metadata: { reason: 'invalid credentials' },
+      });
+      throw new UnauthorizedException('Invalid email or password');
+    }
+    if (user.accountStatus === 'PENDING_APPROVAL') {
+      await this.audit.write({
+        actorId: user.id,
+        action: 'LOGIN_FAILURE',
+        entityType: 'Auth',
+        entityId: user.id,
+        ipAddress: request.ip,
+        metadata: { reason: 'awaiting approval' },
+      });
+      throw new UnauthorizedException(
+        'Your account is awaiting administrator approval.',
+      );
+    }
+    if (!user.isActive) {
+      await this.audit.write({
+        actorId: user.id,
+        action: 'LOGIN_FAILURE',
+        entityType: 'Auth',
+        entityId: user.id,
+        ipAddress: request.ip,
+        metadata: { reason: 'account deactivated' },
+      });
+      throw new UnauthorizedException('Account is deactivated. Contact your administrator.');
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+    await this.audit.write({
+      actorId: user.id,
+      action: 'LOGIN_SUCCESS',
+      entityType: 'Auth',
+      entityId: user.id,
+      ipAddress: request.ip,
+    });
+
+    return this.issueSession(user, response);
   }
 
   async refresh(request: Request, response: Response) {
