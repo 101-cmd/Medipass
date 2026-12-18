@@ -175,7 +175,7 @@ export default function SignUpPage() {
 
   return (
     <AuthCard
-      title="Create your account"
+      title="Create account"
       subtitle={
         orgName
           ? `Register for ${orgName} clinic access`
@@ -351,7 +351,7 @@ export default function SignUpPage() {
           loading={isSubmitting}
           className="mt-2 w-full rounded-full py-3.5 text-sm font-semibold sm:text-base"
         >
-          <span>Create Account</span>
+          <span>Create account</span>
           {!isSubmitting && <ArrowRightIcon />}
         </Button>
       </form>
