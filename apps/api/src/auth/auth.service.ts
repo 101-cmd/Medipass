@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -151,14 +152,23 @@ export class AuthService {
       if (refTaken) throw new ConflictException('This member reference is already in use');
     }
 
+    const adminPasscode = dto.adminPasscode?.trim();
+    if (adminPasscode) {
+      if (dto.password.length < 10) {
+        throw new BadRequestException('Administrator password must be at least 10 characters');
+      }
+    } else if (dto.password.length !== 6) {
+      throw new BadRequestException('Password must be exactly 6 characters');
+    }
+
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
 
-    if (dto.adminPasscode !== undefined && dto.adminPasscode !== '') {
+    if (adminPasscode) {
       const configuredPasscode = process.env.ADMIN_REGISTRATION_PASSCODE?.trim();
       if (!configuredPasscode) {
         throw new ForbiddenException('Administrator self-registration is disabled');
       }
-      const provided = crypto.createHash('sha256').update(dto.adminPasscode.trim()).digest();
+      const provided = crypto.createHash('sha256').update(adminPasscode).digest();
       const expected = crypto.createHash('sha256').update(configuredPasscode).digest();
       if (!crypto.timingSafeEqual(provided, expected)) {
         throw new ForbiddenException('Invalid administrator passcode');
@@ -488,6 +498,14 @@ export class AuthService {
     const invalid = new UnauthorizedException('Invalid or expired token');
     if (!record || record.usedAt || record.expiresAt < new Date()) throw invalid;
 
+    if (record.user.role === 'ADMIN') {
+      if (dto.password.length < 10) {
+        throw new BadRequestException('Password must be at least 10 characters');
+      }
+    } else if (dto.password.length !== 6) {
+      throw new BadRequestException('Password must be exactly 6 characters');
+    }
+
     const hash = await argon2.hash(dto.password, { type: argon2.argon2id });
     await this.prisma.$transaction([
       this.prisma.user.update({
@@ -528,15 +546,19 @@ export class AuthService {
     if (dto.newPassword === dto.currentPassword) {
       throw new ConflictException('The new password must differ from the current password');
     }
+    const isAdmin = user.role === 'ADMIN';
+    const validLength = isAdmin ? dto.newPassword.length >= 10 : dto.newPassword.length === 6;
     if (
-      dto.newPassword.length < 10 ||
+      !validLength ||
       !/[A-Z]/.test(dto.newPassword) ||
       !/[a-z]/.test(dto.newPassword) ||
       !/[0-9]/.test(dto.newPassword) ||
       !/[^A-Za-z0-9]/.test(dto.newPassword)
     ) {
       throw new ConflictException(
-        'New password must be at least 10 characters with upper case, lower case, digits and symbols',
+        isAdmin
+          ? 'New password must be at least 10 characters with upper case, lower case, digits and symbols'
+          : 'New password must be exactly 6 characters with upper case, lower case, digits and symbols',
       );
     }
 

@@ -42,7 +42,7 @@ export class RegisterDto {
 
   @ApiProperty({ description: PASSWORD_RULES })
   @IsString()
-  @MinLength(10)
+  @MinLength(6)
   @MaxLength(200)
   @Matches(/[A-Z]/, { message: 'Password must contain an upper case letter' })
   @Matches(/[a-z]/, { message: 'Password must contain a lower case letter' })

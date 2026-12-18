@@ -30,7 +30,7 @@ const schema = z
     adminPasscode: z.string().trim().optional(),
     password: z
       .string()
-      .min(10, 'At least 10 characters')
+      .min(6, 'Must be 6 characters')
       .regex(/[A-Z]/, 'Include an upper case letter')
       .regex(/[a-z]/, 'Include a lower case letter')
       .regex(/[0-9]/, 'Include a digit')
@@ -44,6 +44,14 @@ const schema = z
   .refine((d) => d.accountType !== 'ADMIN' || (d.adminPasscode?.length ?? 0) > 0, {
     path: ['adminPasscode'],
     message: 'Enter the administrator passcode',
+  })
+  .refine((d) => d.accountType === 'ADMIN' || d.password.length === 6, {
+    path: ['password'],
+    message: 'Password must be exactly 6 characters',
+  })
+  .refine((d) => d.accountType !== 'ADMIN' || d.password.length >= 10, {
+    path: ['password'],
+    message: 'At least 10 characters for administrator accounts',
   });
 
 type FormData = z.infer<typeof schema>;
@@ -321,7 +329,11 @@ export default function SignUpPage() {
           label="Password"
           htmlFor="su-password"
           error={errors.password?.message}
-          hint="At least 10 characters with upper case, lower case, digit and symbol."
+          hint={
+            accountType === 'ADMIN'
+              ? 'At least 10 characters with upper case, lower case, digit and symbol.'
+              : 'Exactly 6 characters with upper case, lower case, digit and symbol.'
+          }
         >
           <TextInput
             id="su-password"

@@ -15,7 +15,7 @@ const schema = z
   .object({
     password: z
       .string()
-      .min(10, 'At least 10 characters')
+      .min(6, 'Must be 6 characters (at least 10 for administrators)')
       .regex(/[A-Z]/, 'Include an upper case letter')
       .regex(/[a-z]/, 'Include a lower case letter')
       .regex(/[0-9]/, 'Include a digit')
@@ -81,7 +81,7 @@ function ResetPasswordForm() {
             <>
               <h1 className="text-base font-semibold text-navy-900">Set a new password</h1>
               <p className="mt-1 text-sm text-ink-600">
-                Choose a strong password of at least 10 characters.
+                Choose a strong password of exactly 6 characters (at least 10 for administrators).
               </p>
               <form className="mt-5 flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
                 {error && (

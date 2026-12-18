@@ -480,13 +480,13 @@ describe('auth integration', () => {
     const token = new URL(created.body.activationUrl).searchParams.get('token')!;
     await request(server)
       .post('/api/v1/auth/reset-password')
-      .send({ token, password: 'Strong!Pass123' })
+      .send({ token, password: 'Mb!1aB' })
       .expect(200);
 
     // Log in and verify session works
     const login1 = await request(server)
       .post('/api/v1/auth/login')
-      .send({ email: 'sessionuser@test.local', password: 'Strong!Pass123' })
+      .send({ email: 'sessionuser@test.local', password: 'Mb!1aB' })
       .expect(200);
     const jar1 = ((login1.headers['set-cookie'] as unknown) as string[])
       .map((c) => c.split(';')[0])
@@ -508,7 +508,7 @@ describe('auth integration', () => {
     // Log in again, then deactivate -> existing access token fails immediately
     const login2 = await request(server)
       .post('/api/v1/auth/login')
-      .send({ email: 'sessionuser@test.local', password: 'Strong!Pass123' })
+      .send({ email: 'sessionuser@test.local', password: 'Mb!1aB' })
       .expect(200);
     const jar2 = ((login2.headers['set-cookie'] as unknown) as string[])
       .map((c) => c.split(';')[0])
@@ -555,7 +555,7 @@ describe('auth integration', () => {
 
     await request(server)
       .post('/api/v1/auth/reset-password')
-      .send({ token: secondToken, password: 'Strong!Pass123' })
+      .send({ token: secondToken, password: 'Mb!1aB' })
       .expect(200);
 
     // Cannot resend once account is activated
@@ -588,7 +588,7 @@ describe('auth integration', () => {
         lastName: 'User',
         email: 'selfpending@test.local',
         category: 'STUDENT',
-        password: 'Strong!Pass123',
+        password: 'Mb!1aB',
       })
       .expect(201);
     expect(reg.body.status).toBe('PENDING_APPROVAL');
@@ -597,7 +597,7 @@ describe('auth integration', () => {
     // Cannot sign in while awaiting approval
     const blockedLogin = await request(server)
       .post('/api/v1/auth/login')
-      .send({ email: 'selfpending@test.local', password: 'Strong!Pass123' })
+      .send({ email: 'selfpending@test.local', password: 'Mb!1aB' })
       .expect(401);
     expect(blockedLogin.body.message).toContain('awaiting administrator approval');
 
@@ -622,7 +622,7 @@ describe('auth integration', () => {
     // Now the previously pending user can sign in and submit a request
     const login = await request(server)
       .post('/api/v1/auth/login')
-      .send({ email: 'selfpending@test.local', password: 'Strong!Pass123' })
+      .send({ email: 'selfpending@test.local', password: 'Mb!1aB' })
       .expect(200);
     expect(login.body.user.role).toBe('REQUESTER');
     const jar = ((login.headers['set-cookie'] as unknown) as string[])
@@ -642,7 +642,7 @@ describe('auth integration', () => {
         firstName: 'Pre',
         lastName: 'Listed',
         email: 'prelisted@test.local',
-        password: 'Strong!Pass123',
+        password: 'Mb!1aB',
       })
       .expect(201);
     expect(preReg.body.status).toBe('ACTIVE');
@@ -656,7 +656,7 @@ describe('auth integration', () => {
         firstName: 'Reject',
         lastName: 'Me',
         email: 'rejectme@test.local',
-        password: 'Strong!Pass123',
+        password: 'Mb!1aB',
       })
       .expect(201);
     const toReject = await prisma.user.findUnique({ where: { email: 'rejectme@test.local' } });

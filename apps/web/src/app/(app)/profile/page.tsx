@@ -18,22 +18,24 @@ const profileSchema = z.object({
   lastName: z.string().min(1, 'Last name is required').max(50),
 });
 
-const passwordSchema = z
-  .object({
-    currentPassword: z.string().min(1, 'Enter your current password'),
-    newPassword: z
-      .string()
-      .min(10, 'At least 10 characters')
-      .regex(/[A-Z]/, 'Include an upper case letter')
-      .regex(/[a-z]/, 'Include a lower case letter')
-      .regex(/[0-9]/, 'Include a digit')
-      .regex(/[^A-Za-z0-9]/, 'Include a symbol'),
-    confirm: z.string(),
-  })
-  .refine((d) => d.newPassword === d.confirm, {
-    path: ['confirm'],
-    message: 'Passwords do not match',
-  });
+const buildPasswordSchema = (isAdmin: boolean) =>
+  z
+    .object({
+      currentPassword: z.string().min(1, 'Enter your current password'),
+      newPassword: (isAdmin
+        ? z.string().min(10, 'At least 10 characters')
+        : z.string().length(6, 'Must be exactly 6 characters')
+      )
+        .regex(/[A-Z]/, 'Include an upper case letter')
+        .regex(/[a-z]/, 'Include a lower case letter')
+        .regex(/[0-9]/, 'Include a digit')
+        .regex(/[^A-Za-z0-9]/, 'Include a symbol'),
+      confirm: z.string(),
+    })
+    .refine((d) => d.newPassword === d.confirm, {
+      path: ['confirm'],
+      message: 'Passwords do not match',
+    });
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<UserRecord | null>(null);
@@ -41,12 +43,13 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
   const { user: sessionUser, refresh: refreshSession } = useSession();
+  const isAdmin = sessionUser?.role === 'ADMIN';
 
   const profileForm = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
   });
-  const passwordForm = useForm<z.infer<typeof passwordSchema>>({
-    resolver: zodResolver(passwordSchema),
+  const passwordForm = useForm<z.infer<ReturnType<typeof buildPasswordSchema>>>({
+    resolver: zodResolver(buildPasswordSchema(isAdmin)),
   });
 
   useEffect(() => {
@@ -188,7 +191,11 @@ export default function ProfilePage() {
               label="New password"
               htmlFor="newPassword"
               error={passwordForm.formState.errors.newPassword?.message}
-              hint="At least 10 characters with upper case, lower case, digit and symbol."
+              hint={
+                isAdmin
+                  ? 'At least 10 characters with upper case, lower case, digit and symbol.'
+                  : 'Exactly 6 characters with upper case, lower case, digit and symbol.'
+              }
             >
               <TextInput
                 id="newPassword"

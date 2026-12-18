@@ -13,7 +13,7 @@ const schema = z
   .object({
     password: z
       .string()
-      .min(10, 'At least 10 characters')
+      .min(6, 'Must be 6 characters (at least 10 for administrators)')
       .regex(/[A-Z]/, 'Include an upper case letter')
       .regex(/[a-z]/, 'Include a lower case letter')
       .regex(/[0-9]/, 'Include a digit')
@@ -76,7 +76,7 @@ export function ResetForm({ token, purpose }: { token: string; purpose: 'reset' 
         label="Password"
         htmlFor="reset-password"
         error={errors.password?.message}
-        hint="At least 10 characters with upper case, lower case, digit and symbol."
+        hint="Exactly 6 characters (at least 10 for administrators) with upper case, lower case, digit and symbol."
       >
         <TextInput
           id="reset-password"

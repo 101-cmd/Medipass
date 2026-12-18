@@ -7,7 +7,7 @@ import {
 } from 'class-validator';
 
 export const PASSWORD_RULES =
-  'Password must be at least 10 characters and contain upper case, lower case, digits and symbols.';
+  'Password must be exactly 6 characters for regular users (at least 10 characters for administrators) and contain upper case, lower case, digits and symbols.';
 
 export class ResetPasswordDto {
   @ApiProperty({ description: 'One-time activation/reset token' })
@@ -18,7 +18,7 @@ export class ResetPasswordDto {
 
   @ApiProperty({ description: PASSWORD_RULES })
   @IsString()
-  @MinLength(10)
+  @MinLength(6)
   @MaxLength(200)
   @Matches(/[A-Z]/, { message: 'Password must contain an upper case letter' })
   @Matches(/[a-z]/, { message: 'Password must contain a lower case letter' })

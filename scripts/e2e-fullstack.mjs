@@ -263,7 +263,7 @@ async function main() {
       const token = new URL(url).searchParams.get('token');
       const act = await apiReq(webUrl, null, '/auth/reset-password', {
         method: 'POST',
-        body: { token, password: 'Member!Pass123' },
+        body: { token, password: 'Mb!1aB' },
       });
       assert.equal(act.status, 200);
     }
@@ -274,7 +274,7 @@ async function main() {
       (
         await apiReq(webUrl, reqJar, '/auth/login', {
           method: 'POST',
-          body: { email: 'req@e2e.local', password: 'Member!Pass123' },
+          body: { email: 'req@e2e.local', password: 'Mb!1aB' },
         })
       ).status,
       200,
@@ -292,7 +292,7 @@ async function main() {
       (
         await apiReq(webUrl, appJar, '/auth/login', {
           method: 'POST',
-          body: { email: 'app@e2e.local', password: 'Member!Pass123' },
+          body: { email: 'app@e2e.local', password: 'Mb!1aB' },
         })
       ).status,
       200,
@@ -320,7 +320,7 @@ async function main() {
       (
         await apiReq(webUrl, cliJar, '/auth/login', {
           method: 'POST',
-          body: { email: 'cli@e2e.local', password: 'Member!Pass123' },
+          body: { email: 'cli@e2e.local', password: 'Mb!1aB' },
         })
       ).status,
       200,
@@ -388,7 +388,7 @@ async function main() {
         lastName: 'Member',
         email: 'self@e2e.local',
         category: 'STUDENT',
-        password: 'Member!Pass123',
+        password: 'Mb!1aB',
       },
     });
     assert.equal(selfRegRes.status, 201);
@@ -396,7 +396,7 @@ async function main() {
 
     const blockedRes = await apiReq(webUrl, null, '/auth/login', {
       method: 'POST',
-      body: { email: 'self@e2e.local', password: 'Member!Pass123' },
+      body: { email: 'self@e2e.local', password: 'Mb!1aB' },
     });
     assert.equal(blockedRes.status, 401);
 
@@ -410,7 +410,7 @@ async function main() {
     const selfJar = new CookieJar();
     const selfLoginRes = await apiReq(webUrl, selfJar, '/auth/login', {
       method: 'POST',
-      body: { email: 'self@e2e.local', password: 'Member!Pass123' },
+      body: { email: 'self@e2e.local', password: 'Mb!1aB' },
     });
     assert.equal(selfLoginRes.status, 200);
 
