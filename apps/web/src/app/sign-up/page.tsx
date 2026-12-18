@@ -8,9 +8,9 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/hooks/use-session';
+import { ArrowRightIcon, AuthCard } from '@/components/auth-card';
 import { Button } from '@/components/button';
 import { Field, Select, TextInput } from '@/components/form-fields';
-import { Wordmark } from '@/components/logo';
 import type { SessionUser } from '@/types';
 
 const schema = z
@@ -52,6 +52,45 @@ type RegisterResponse =
   | { status: 'ACTIVE'; user: SessionUser }
   | { status: 'PENDING_APPROVAL'; email: string; message: string };
 
+function UserIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </svg>
+  );
+}
+
+function ShieldIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+    </svg>
+  );
+}
+
 export default function SignUpPage() {
   const router = useRouter();
   const { refresh } = useSession();
@@ -69,6 +108,7 @@ export default function SignUpPage() {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -106,182 +146,215 @@ export default function SignUpPage() {
     }
   };
 
-  return (
-    <main className="flex min-h-dvh flex-col bg-surface-1">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <Wordmark />
-          <p className="text-sm text-ink-600">
-            Clinic access authorization
-            {orgName ? ` · ${orgName}` : ''}
+  if (pendingInfo) {
+    return (
+      <AuthCard
+        title="Account created"
+        subtitle="Awaiting administrator approval"
+        maxWidth="max-w-[460px]"
+      >
+        <div className="flex flex-col items-center text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-status-pending-bg px-3 py-1 text-xs font-medium text-status-pending-fg">
+            Pending approval
+          </span>
+          <p className="mt-4 text-sm text-ink-900">{pendingInfo.message}</p>
+          <p className="mt-2 text-xs text-ink-600">
+            Registered email: <strong>{pendingInfo.email}</strong>
           </p>
+          <Link
+            href="/sign-in"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-navy-900 px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-navy-700 sm:text-base"
+          >
+            <span>Go to sign in</span>
+            <ArrowRightIcon />
+          </Link>
         </div>
-        <div className="rounded-lg border border-line bg-surface-0 p-6">
-          {pendingInfo ? (
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-status-pending-bg px-2.5 py-0.5 text-xs font-medium text-status-pending-fg">
-                Awaiting administrator approval
-              </span>
-              <h1 className="mt-3 text-base font-semibold text-navy-900">
-                Account created
-              </h1>
-              <p className="mt-2 text-sm text-ink-900">{pendingInfo.message}</p>
-              <p className="mt-2 text-xs text-ink-600">
-                Registered email: <strong>{pendingInfo.email}</strong>
-              </p>
-              <Link
-                href="/sign-in"
-                className="mt-5 inline-block w-full rounded-md bg-navy-900 px-4 py-2 text-center text-sm font-medium text-white hover:bg-navy-700"
-              >
-                Go to sign in
-              </Link>
-            </div>
-          ) : (
-            <>
-              <h1 className="text-base font-semibold text-navy-900">Create account</h1>
-              <p className="mt-1 text-sm text-ink-600">
-                Register for MediPass access. Accounts require your email to be authorized by an
-                administrator before you can sign in.
-              </p>
-              <form className="mt-5 flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-                {error && (
-                  <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
-                    {error}
-                  </p>
-                )}
-                <Field label="Account type" htmlFor="su-account-type">
-                  <Select id="su-account-type" {...register('accountType')}>
-                    <option value="MEMBER">Member</option>
-                    <option value="ADMIN">Administrator (passcode required)</option>
-                  </Select>
-                </Field>
-                {accountType === 'ADMIN' && (
-                  <Field
-                    label="Administrator passcode"
-                    htmlFor="su-admin-passcode"
-                    error={errors.adminPasscode?.message}
-                    hint="Enter the 12-character administrator registration passcode."
-                  >
-                    <TextInput
-                      id="su-admin-passcode"
-                      type="password"
-                      maxLength={12}
-                      autoComplete="off"
-                      invalid={!!errors.adminPasscode}
-                      {...register('adminPasscode')}
-                    />
-                  </Field>
-                )}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label="First name" htmlFor="su-first" error={errors.firstName?.message}>
-                    <TextInput
-                      id="su-first"
-                      autoComplete="given-name"
-                      invalid={!!errors.firstName}
-                      {...register('firstName')}
-                    />
-                  </Field>
-                  <Field label="Last name" htmlFor="su-last" error={errors.lastName?.message}>
-                    <TextInput
-                      id="su-last"
-                      autoComplete="family-name"
-                      invalid={!!errors.lastName}
-                      {...register('lastName')}
-                    />
-                  </Field>
-                </div>
-                <Field label="Email" htmlFor="su-email" error={errors.email?.message}>
-                  <TextInput
-                    id="su-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.org"
-                    invalid={!!errors.email}
-                    {...register('email')}
-                  />
-                </Field>
-                <Field label="Account type" htmlFor="su-account-type">
-                  <Select id="su-account-type" {...register('accountType')}>
-                    <option value="MEMBER">Member</option>
-                    <option value="ADMIN">Administrator (passcode required)</option>
-                  </Select>
-                </Field>
-                {accountType === 'ADMIN' && (
-                  <Field
-                    label="Administrator passcode"
-                    htmlFor="su-admin-passcode"
-                    error={errors.adminPasscode?.message}
-                    hint="Enter the 12-character administrator registration passcode."
-                  >
-                    <TextInput
-                      id="su-admin-passcode"
-                      type="password"
-                      maxLength={12}
-                      autoComplete="off"
-                      invalid={!!errors.adminPasscode}
-                      {...register('adminPasscode')}
-                    />
-                  </Field>
-                )}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label="Category" htmlFor="su-category" error={errors.category?.message}>
-                    <Select id="su-category" {...register('category')}>
-                      <option value="STUDENT">Student</option>
-                      <option value="CONTRACT_STAFF">Contract staff</option>
-                      <option value="EMPLOYEE">Employee</option>
-                      <option value="OTHER">Other</option>
-                    </Select>
-                  </Field>
-                  <Field
-                    label="Member reference (optional)"
-                    htmlFor="su-ref"
-                    error={errors.memberReference?.message}
-                  >
-                    <TextInput
-                      id="su-ref"
-                      placeholder="e.g. STD-10023"
-                      invalid={!!errors.memberReference}
-                      {...register('memberReference')}
-                    />
-                  </Field>
-                </div>
-                <Field
-                  label="Password"
-                  htmlFor="su-password"
-                  error={errors.password?.message}
-                  hint="At least 10 characters with upper case, lower case, digit and symbol."
-                >
-                  <TextInput
-                    id="su-password"
-                    type="password"
-                    autoComplete="new-password"
-                    invalid={!!errors.password}
-                    {...register('password')}
-                  />
-                </Field>
-                <Field label="Confirm password" htmlFor="su-confirm" error={errors.confirm?.message}>
-                  <TextInput
-                    id="su-confirm"
-                    type="password"
-                    autoComplete="new-password"
-                    invalid={!!errors.confirm}
-                    {...register('confirm')}
-                  />
-                </Field>
-                <Button type="submit" loading={isSubmitting} className="w-full">
-                  Create account
-                </Button>
-              </form>
-              <p className="mt-4 text-center text-sm text-ink-600">
-                Already have an account?{' '}
-                <Link href="/sign-in" className="font-medium text-teal-accent hover:underline">
-                  Sign in
-                </Link>
-              </p>
-            </>
-          )}
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard
+      title="Create your account"
+      subtitle={
+        orgName
+          ? `Register for ${orgName} clinic access`
+          : 'Register for MediPass clinic access'
+      }
+      maxWidth="max-w-[480px]"
+      footer={
+        <p>
+          Already have an account?{' '}
+          <Link href="/sign-in" className="font-semibold text-teal-accent hover:underline">
+            Sign in
+          </Link>
+        </p>
+      }
+    >
+      <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        {error && (
+          <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+            {error}
+          </p>
+        )}
+
+        <div
+          role="radiogroup"
+          aria-label="Account type"
+          className="grid grid-cols-2 gap-1 rounded-xl bg-surface-1 p-1.5"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={accountType === 'MEMBER'}
+            onClick={() => setValue('accountType', 'MEMBER', { shouldValidate: true })}
+            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs transition-all sm:gap-2 sm:px-3 sm:text-sm ${
+              accountType === 'MEMBER'
+                ? 'bg-surface-0 font-semibold text-navy-900 shadow-sm'
+                : 'font-medium text-ink-600 hover:text-navy-900'
+            }`}
+          >
+            <UserIcon />
+            <span>Member</span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={accountType === 'ADMIN'}
+            onClick={() => setValue('accountType', 'ADMIN', { shouldValidate: true })}
+            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-xs transition-all sm:gap-2 sm:px-3 sm:text-sm ${
+              accountType === 'ADMIN'
+                ? 'bg-surface-0 font-semibold text-navy-900 shadow-sm'
+                : 'font-medium text-ink-600 hover:text-navy-900'
+            }`}
+          >
+            <ShieldIcon />
+            <span>Administrator</span>
+          </button>
         </div>
-      </div>
-    </main>
+
+        {accountType === 'ADMIN' && (
+          <Field
+            label="Administrator passcode"
+            htmlFor="su-admin-passcode"
+            error={errors.adminPasscode?.message}
+            hint="Enter the 12-character administrator registration passcode."
+          >
+            <TextInput
+              id="su-admin-passcode"
+              type="password"
+              maxLength={12}
+              autoComplete="off"
+              placeholder="••••••••••••"
+              uiSize="lg"
+              invalid={!!errors.adminPasscode}
+              {...register('adminPasscode')}
+            />
+          </Field>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="First name" htmlFor="su-first" error={errors.firstName?.message}>
+            <TextInput
+              id="su-first"
+              autoComplete="given-name"
+              placeholder="Jane"
+              uiSize="lg"
+              invalid={!!errors.firstName}
+              {...register('firstName')}
+            />
+          </Field>
+          <Field label="Last name" htmlFor="su-last" error={errors.lastName?.message}>
+            <TextInput
+              id="su-last"
+              autoComplete="family-name"
+              placeholder="Doe"
+              uiSize="lg"
+              invalid={!!errors.lastName}
+              {...register('lastName')}
+            />
+          </Field>
+        </div>
+
+        <Field label="Email address" htmlFor="su-email" error={errors.email?.message}>
+          <TextInput
+            id="su-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.org"
+            uiSize="lg"
+            invalid={!!errors.email}
+            {...register('email')}
+          />
+        </Field>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Category" htmlFor="su-category" error={errors.category?.message}>
+            <Select
+              id="su-category"
+              uiSize="lg"
+              invalid={!!errors.category}
+              {...register('category')}
+            >
+              <option value="STUDENT">Student</option>
+              <option value="CONTRACT_STAFF">Contract staff</option>
+              <option value="EMPLOYEE">Employee</option>
+              <option value="OTHER">Other</option>
+            </Select>
+          </Field>
+          <Field
+            label="Member reference"
+            htmlFor="su-ref"
+            error={errors.memberReference?.message}
+          >
+            <TextInput
+              id="su-ref"
+              placeholder="Optional (e.g. STD-10023)"
+              uiSize="lg"
+              invalid={!!errors.memberReference}
+              {...register('memberReference')}
+            />
+          </Field>
+        </div>
+
+        <Field
+          label="Password"
+          htmlFor="su-password"
+          error={errors.password?.message}
+          hint="At least 10 characters with upper case, lower case, digit and symbol."
+        >
+          <TextInput
+            id="su-password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="••••••••••••"
+            uiSize="lg"
+            invalid={!!errors.password}
+            {...register('password')}
+          />
+        </Field>
+
+        <Field label="Confirm password" htmlFor="su-confirm" error={errors.confirm?.message}>
+          <TextInput
+            id="su-confirm"
+            type="password"
+            autoComplete="new-password"
+            placeholder="••••••••••••"
+            uiSize="lg"
+            invalid={!!errors.confirm}
+            {...register('confirm')}
+          />
+        </Field>
+
+        <Button
+          type="submit"
+          loading={isSubmitting}
+          className="mt-2 w-full rounded-full py-3.5 text-sm font-semibold sm:text-base"
+        >
+          <span>Create Account</span>
+          {!isSubmitting && <ArrowRightIcon />}
+        </Button>
+      </form>
+    </AuthCard>
   );
 }

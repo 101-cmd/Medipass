@@ -36,19 +36,30 @@ export function Field({
   );
 }
 
-const inputClass = (invalid?: boolean) =>
-  `w-full rounded-md border px-3 py-2 text-sm text-ink-900 placeholder:text-ink-300 ${
+const inputClass = (invalid?: boolean, uiSize: 'md' | 'lg' = 'md') =>
+  `w-full border text-ink-900 placeholder:text-ink-300 ${
+    uiSize === 'lg'
+      ? 'rounded-xl px-4 py-3 text-base sm:text-sm'
+      : 'rounded-md px-3 py-2 text-sm'
+  } ${
     invalid
       ? 'border-red-400 bg-red-50/40'
-      : 'border-line bg-white hover:border-ink-300 focus:border-teal-accent'
+      : 'border-line bg-white hover:border-ink-300 focus:border-teal-accent focus:ring-2 focus:ring-teal-accent/15'
   } outline-none transition-colors`;
 
 export function TextInput({
   invalid,
+  uiSize = 'md',
   className = '',
   ...rest
-}: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
-  return <input {...rest} aria-invalid={invalid} className={`${inputClass(invalid)} ${className}`} />;
+}: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; uiSize?: 'md' | 'lg' }) {
+  return (
+    <input
+      {...rest}
+      aria-invalid={invalid}
+      className={`${inputClass(invalid, uiSize)} ${className}`}
+    />
+  );
 }
 
 export function TextArea({
@@ -67,12 +78,17 @@ export function TextArea({
 
 export function Select({
   invalid,
+  uiSize = 'md',
   className = '',
   children,
   ...rest
-}: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
+}: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; uiSize?: 'md' | 'lg' }) {
   return (
-    <select {...rest} aria-invalid={invalid} className={`${inputClass(invalid)} ${className}`}>
+    <select
+      {...rest}
+      aria-invalid={invalid}
+      className={`${inputClass(invalid, uiSize)} ${className}`}
+    >
       {children}
     </select>
   );

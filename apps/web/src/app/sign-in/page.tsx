@@ -8,9 +8,9 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/hooks/use-session';
+import { ArrowRightIcon, AuthCard } from '@/components/auth-card';
 import { Button } from '@/components/button';
 import { Field, TextInput } from '@/components/form-fields';
-import { Wordmark } from '@/components/logo';
 import type { SessionUser } from '@/types';
 
 const schema = z.object({
@@ -57,63 +57,76 @@ function SignInForm() {
   };
 
   return (
-    <main className="flex min-h-dvh flex-col bg-surface-1">
-      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-4 py-10">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <Wordmark />
-          <p className="text-sm text-ink-600">
-            Clinic access authorization
-            {orgName ? ` · ${orgName}` : ''}
+    <AuthCard
+      title="Sign in to your account"
+      subtitle={
+        orgName
+          ? `Access clinic authorization for ${orgName}`
+          : 'Access your clinic authorization dashboard'
+      }
+      footer={
+        <p>
+          Don&apos;t have an account?{' '}
+          <Link href="/sign-up" className="font-semibold text-teal-accent hover:underline">
+            Create one
+          </Link>
+        </p>
+      }
+    >
+      <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        {error && (
+          <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+            {error}
           </p>
-        </div>
-        <div className="rounded-lg border border-line bg-surface-0 p-6">
-          <h1 className="text-base font-semibold text-navy-900">Sign in</h1>
-          <p className="mt-1 text-sm text-ink-600">
-            Sign in to your MediPass account.
-          </p>
-          <form className="mt-5 flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-            {error && (
-              <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
-                {error}
-              </p>
-            )}
-            <Field label="Email" htmlFor="email" error={errors.email?.message}>
-              <TextInput
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.org"
-                invalid={!!errors.email}
-                {...register('email')}
-              />
-            </Field>
-            <Field label="Password" htmlFor="password" error={errors.password?.message}>
-              <TextInput
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                invalid={!!errors.password}
-                {...register('password')}
-              />
-            </Field>
-            <Button type="submit" loading={isSubmitting} className="w-full">
-              Sign in
-            </Button>
-          </form>
-          <div className="mt-4 flex flex-col gap-2 text-center text-sm">
-            <Link href="/forgot-password" className="font-medium text-teal-accent hover:underline">
-              Forgot your password?
+        )}
+        <Field label="Email address" htmlFor="email" error={errors.email?.message}>
+          <TextInput
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.org"
+            uiSize="lg"
+            invalid={!!errors.email}
+            {...register('email')}
+          />
+        </Field>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="password" className="text-sm font-medium text-ink-900">
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-teal-accent hover:underline"
+            >
+              Forgot password?
             </Link>
-            <p className="text-ink-600">
-              Need an account?{' '}
-              <Link href="/sign-up" className="font-medium text-teal-accent hover:underline">
-                Create one
-              </Link>
-            </p>
           </div>
+          <TextInput
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            placeholder="••••••••••••"
+            uiSize="lg"
+            invalid={!!errors.password}
+            {...register('password')}
+          />
+          {errors.password?.message && (
+            <p role="alert" className="text-xs font-medium text-red-700">
+              {errors.password.message}
+            </p>
+          )}
         </div>
-      </div>
-    </main>
+        <Button
+          type="submit"
+          loading={isSubmitting}
+          className="mt-2 w-full rounded-full py-3.5 text-sm font-semibold sm:text-base"
+        >
+          <span>Sign In</span>
+          {!isSubmitting && <ArrowRightIcon />}
+        </Button>
+      </form>
+    </AuthCard>
   );
 }
 
