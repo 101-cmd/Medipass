@@ -30,3 +30,6 @@ test-results/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+#Guide
+*.pdf
